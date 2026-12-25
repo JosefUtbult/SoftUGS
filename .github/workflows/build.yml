@@ -1,3 +1,4 @@
+
 name: Build SoftUGS
 
 on:
@@ -32,7 +33,7 @@ jobs:
 
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Install build dependencies
         run: |
@@ -57,7 +58,7 @@ jobs:
             SoftUGS-${{ matrix.target }}
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: SoftUGS-${{ matrix.target }}
           path: artifacts/SoftUGS-${{ matrix.target }}.zip
@@ -75,7 +76,7 @@ jobs:
 
     steps:
       - name: Download all build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           pattern: SoftUGS-*
           path: release-assets
