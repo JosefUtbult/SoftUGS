@@ -1,5 +1,4 @@
-
-name: Build and Release SoftUGS
+name: Build SoftUGS
 
 on:
   push:
@@ -35,45 +34,57 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Install dependencies
+      - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y make avra
+          sudo apt-get install -y make avra zip
 
       - name: Build firmware
-        run: make TARGET=${{ matrix.target }}
+        run: |
+          make TARGET=${{ matrix.target }}
 
-      - name: Upload firmware artifact
+      - name: Package target artifacts
+        run: |
+          mkdir -p artifacts/SoftUGS-${{ matrix.target }}
+
+          find build -type f \( \
+            -name '*.hex' -o \
+            -name '*.eep' \
+          \) -exec cp {} artifacts/SoftUGS-${{ matrix.target }}/ \;
+
+          cd artifacts
+          zip -r SoftUGS-${{ matrix.target }}.zip \
+            SoftUGS-${{ matrix.target }}
+
+      - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: SoftUGS-${{ matrix.target }}
-          path: |
-            build/*.hex
-            build/*.eep
+          path: artifacts/SoftUGS-${{ matrix.target }}.zip
           if-no-files-found: error
           retention-days: 7
 
   release:
     name: Create GitHub Release
-    needs: build
     runs-on: ubuntu-latest
+    needs: build
+
+    # Only create a release when a tag is pushed.
+    # Manual workflow runs will skip this job.
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
 
     steps:
-      - name: Download all firmware artifacts
+      - name: Download all build artifacts
         uses: actions/download-artifact@v4
         with:
+          pattern: SoftUGS-*
           path: release-assets
           merge-multiple: false
 
-      - name: Create release and upload firmware
+      - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ github.ref_name }}
           name: SoftUGS ${{ github.ref_name }}
           generate_release_notes: true
-          fail_on_unmatched_files: true
-          files: |
-            release-assets/**/*.hex
-            release-assets/**/*.eep
+          files: release-assets/**/*.zip
 
