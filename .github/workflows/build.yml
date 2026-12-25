@@ -1,0 +1,79 @@
+
+name: Build and Release SoftUGS
+
+on:
+  push:
+    tags:
+      - '*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - FLAT
+          - ATMEGA64_OPTREX
+          - ATMEGA64_CRYSTALFONTZ
+          - ATMEGA64_CRYSTALFONTZ_ALDO
+          - ATMEGA64_CRYSTALFONTZ_MFC
+          - ATMEGA128_CRYSTALFONTZ
+          - ATMEGA64_VFD
+          - ATMEGA64_VFD_NEWHAVEN
+          - ATMEGA64_VFD_ALDO
+          - ATMEGA128_VFD
+          - ATMEGA128_VFD_NEWHAVEN
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y make avra
+
+      - name: Build firmware
+        run: make TARGET=${{ matrix.target }}
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoftUGS-${{ matrix.target }}
+          path: |
+            build/*.hex
+            build/*.eep
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+
+    steps:
+      - name: Download all firmware artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: false
+
+      - name: Create release and upload firmware
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: SoftUGS ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/**/*.hex
+            release-assets/**/*.eep
+
